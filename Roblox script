@@ -1,0 +1,200 @@
+----------------------------------------------------------------
+-- LOAD RAYFIELD
+----------------------------------------------------------------
+local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
+
+local Window = Rayfield:CreateWindow({
+    Name = "Zephyr Power System",
+    LoadingTitle = "Zephyr Power System",
+    LoadingSubtitle = "Powered by Rayfield",
+})
+
+----------------------------------------------------------------
+-- TABS
+----------------------------------------------------------------
+local MainTab = Window:CreateTab("Main", 4483362458)
+local ESPTab = Window:CreateTab("ESP", 4483362458)
+
+----------------------------------------------------------------
+-- PLAYER SETUP
+----------------------------------------------------------------
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+
+local function getHumanoid()
+    local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+    return char:WaitForChild("Humanoid")
+end
+
+local Humanoid = getHumanoid()
+LocalPlayer.CharacterAdded:Connect(function()
+    Humanoid = getHumanoid()
+end)
+
+
+----------------------------------------------------------------
+-- MAIN TAB SLIDERS
+----------------------------------------------------------------
+
+MainTab:CreateSlider({
+    Name = "Walk Speed",
+    Range = {16, 200},
+    Increment = 1,
+    CurrentValue = 16,
+    Callback = function(v)
+        Humanoid.WalkSpeed = v
+    end,
+})
+
+MainTab:CreateSlider({
+    Name = "Jump Power",
+    Range = {50, 300},
+    Increment = 1,
+    CurrentValue = 50,
+    Callback = function(v)
+        Humanoid.JumpPower = v
+    end,
+})
+
+
+----------------------------------------------------------------
+-- ESP SYSTEM (FULLY UPGRADED)
+----------------------------------------------------------------
+
+local espEnabled = false
+local highlights = {}
+local lines = {}
+
+local lineLength = 5 -- default studs
+local lineColor = Color3.fromRGB(0, 255, 255) -- default color
+
+
+-- Create highlight for a character
+local function createHighlight(character)
+    if highlights[character] then return end
+
+    local h = Instance.new("Highlight")
+    h.FillTransparency = 0.75
+    h.OutlineTransparency = 0
+    h.FillColor = Color3.fromRGB(255, 0, 0)
+    h.OutlineColor = Color3.fromRGB(255, 255, 255)
+    h.Parent = character
+    highlights[character] = h
+end
+
+
+-- Remove highlight
+local function removeHighlight(character)
+    if highlights[character] then
+        highlights[character]:Destroy()
+        highlights[character] = nil
+    end
+end
+
+
+-- Create a line for direction
+local function createLineForPlayer(player)
+    if lines[player] then return end
+
+    local line = Drawing.new("Line")
+    line.Visible = false
+    line.Thickness = 2
+    line.Color = lineColor
+    lines[player] = line
+end
+
+
+-- Remove a line
+local function removeLine(player)
+    if lines[player] then
+        lines[player]:Remove()
+        lines[player] = nil
+    end
+end
+
+
+-- ESP Update Loop
+RunService.RenderStepped:Connect(function()
+    if not espEnabled then
+        for _, line in pairs(lines) do
+            line.Visible = false
+        end
+        return
+    end
+
+    local cam = workspace.CurrentCamera
+
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer then
+            local char = player.Character
+            if char and char:FindFirstChild("HumanoidRootPart") then
+
+                createHighlight(char)
+                createLineForPlayer(player)
+
+                local line = lines[player]
+                line.Color = lineColor
+
+                local root = char.HumanoidRootPart
+                local origin = root.Position
+
+                local posA, visA = cam:WorldToViewportPoint(origin)
+                local posB, visB = cam:WorldToViewportPoint(origin + root.CFrame.LookVector * lineLength)
+
+                if visA and visB then
+                    line.Visible = true
+                    line.From = Vector2.new(posA.X, posA.Y)
+                    line.To = Vector2.new(posB.X, posB.Y)
+                else
+                    line.Visible = false
+                end
+            end
+        end
+    end
+end)
+
+
+----------------------------------------------------------------
+-- ESP TAB CONTROLS
+----------------------------------------------------------------
+
+ESPTab:CreateToggle({
+    Name = "Player ESP",
+    CurrentValue = false,
+    Callback = function(value)
+        espEnabled = value
+
+        if not value then
+            for char, h in pairs(highlights) do
+                h:Destroy()
+            end
+            highlights = {}
+
+            for player, l in pairs(lines) do
+                l:Remove()
+            end
+            lines = {}
+        end
+    end,
+})
+
+
+ESPTab:CreateSlider({
+    Name = "Line Length",
+    Range = {1, 500},
+    Increment = 1,
+    CurrentValue = 5,
+    Callback = function(val)
+        lineLength = val
+    end,
+})
+
+
+ESPTab:CreateColorPicker({
+    Name = "Line Color",
+    Color = Color3.fromRGB(0, 255, 255),
+    Callback = function(color)
+        lineColor = color
+    end,
+})
